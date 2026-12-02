@@ -317,16 +317,24 @@ export class PrediccionesPage implements OnInit {
     };
 
     this.chartFeriado = new Chart(ctx, {
-      type: 'bar',
+      type: 'line',
       data: {
         labels: dias.map(etiqueta),
         datasets: [{
           label: 'Ocupación esperada (%)',
           data: dias.map((d: any) => d.ocupacion_predicha),
-          backgroundColor: 'rgba(42, 111, 151, 0.85)',
+          // Estilo "electrocardiograma": línea de tendencia continua con área suave
+          // bajo la curva, para leer cómo sube/baja la ocupación a lo largo del feriado.
           borderColor: 'rgba(42, 111, 151, 1)',
-          borderWidth: 2,
-          borderRadius: 6
+          backgroundColor: 'rgba(42, 111, 151, 0.12)',
+          borderWidth: 3,
+          tension: 0.35,
+          fill: true,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          pointBackgroundColor: 'rgba(142, 68, 173, 1)',
+          pointBorderColor: '#ffffff',
+          pointBorderWidth: 2
         }]
       },
       options: {
@@ -476,15 +484,19 @@ export class PrediccionesPage implements OnInit {
             tension: 0.35
           },
           {
+            // Estilo "electrocardiograma" unificado (la banda de confianza va aparte).
             label: 'Ocupación proyectada (%)',
             data: valores,
             borderColor: 'rgba(42, 111, 151, 1)',
             backgroundColor: 'rgba(42, 111, 151, 0.1)',
-            pointRadius: 4,
-            pointBackgroundColor: 'rgba(142, 68, 173, 1)',
-            fill: false,
+            borderWidth: 3,
             tension: 0.35,
-            borderWidth: 3
+            fill: false,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBackgroundColor: 'rgba(142, 68, 173, 1)',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2
           }
         ]
       },
@@ -853,12 +865,17 @@ export class PrediccionesPage implements OnInit {
         datasets: [{
           label: 'Ocupación Predicha (%)',
           data: predicciones.map((p: any) => p.ocupacion_predicha),
+          // Estilo "electrocardiograma" unificado (igual que el gráfico por feriado).
           borderColor: 'rgba(42, 111, 151, 1)',
           backgroundColor: 'rgba(42, 111, 151, 0.12)',
+          borderWidth: 3,
           tension: 0.35,
           fill: true,
-          pointRadius: 4,
-          pointBackgroundColor: 'rgba(142, 68, 173, 1)'
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          pointBackgroundColor: 'rgba(142, 68, 173, 1)',
+          pointBorderColor: '#ffffff',
+          pointBorderWidth: 2
         }]
       },
       options: {
@@ -1012,24 +1029,33 @@ export class PrediccionesPage implements OnInit {
         labels: sorted.map((p: any) => p.fecha),
         datasets: [
           {
+            // Estilo "electrocardiograma" unificado: real (azul) vs predicho (verde).
             label: 'Valor Real (%)',
             data: sorted.map((p: any) => p.valor_real),
             borderColor: 'rgba(41, 128, 185, 1)',
             backgroundColor: 'rgba(41, 128, 185, 0.1)',
-            tension: 0.4,
+            borderWidth: 3,
+            tension: 0.35,
             fill: false,
-            pointRadius: 4,
-            pointBackgroundColor: 'rgba(41, 128, 185, 1)'
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBackgroundColor: 'rgba(41, 128, 185, 1)',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2
           },
           {
             label: 'Valor Predicho (%)',
             data: sorted.map((p: any) => p.valor_predicho),
             borderColor: 'rgba(46, 204, 113, 1)',
             backgroundColor: 'rgba(46, 204, 113, 0.1)',
-            tension: 0.4,
+            borderWidth: 3,
+            tension: 0.35,
             fill: false,
-            pointRadius: 4,
-            pointBackgroundColor: 'rgba(46, 204, 113, 1)'
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBackgroundColor: 'rgba(46, 204, 113, 1)',
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2
           }
         ]
       },
