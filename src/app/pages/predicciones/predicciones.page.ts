@@ -1029,33 +1029,30 @@ export class PrediccionesPage implements OnInit {
         labels: sorted.map((p: any) => p.fecha),
         datasets: [
           {
-            // Estilo "electrocardiograma" unificado: real (azul) vs predicho (verde).
-            label: 'Valor Real (%)',
-            data: sorted.map((p: any) => p.valor_real),
-            borderColor: 'rgba(41, 128, 185, 1)',
-            backgroundColor: 'rgba(41, 128, 185, 0.1)',
+            // Estilo en capas (tipo PMC, un solo eje): PREDICHO = área de tendencia
+            // ("montaña" de fondo); REAL = puntos dispersos observados encima.
+            label: 'Predicho (tendencia)',
+            data: sorted.map((p: any) => p.valor_predicho),
+            borderColor: 'rgba(42, 111, 151, 1)',
+            backgroundColor: 'rgba(42, 111, 151, 0.15)',
             borderWidth: 3,
             tension: 0.35,
-            fill: false,
-            pointRadius: 5,
-            pointHoverRadius: 7,
-            pointBackgroundColor: 'rgba(41, 128, 185, 1)',
-            pointBorderColor: '#ffffff',
-            pointBorderWidth: 2
+            fill: true,
+            pointRadius: 0,
+            pointHoverRadius: 0,
+            order: 2
           },
           {
-            label: 'Valor Predicho (%)',
-            data: sorted.map((p: any) => p.valor_predicho),
-            borderColor: 'rgba(46, 204, 113, 1)',
-            backgroundColor: 'rgba(46, 204, 113, 0.1)',
-            borderWidth: 3,
-            tension: 0.35,
-            fill: false,
-            pointRadius: 5,
-            pointHoverRadius: 7,
-            pointBackgroundColor: 'rgba(46, 204, 113, 1)',
+            label: 'Real (observado)',
+            data: sorted.map((p: any) => p.valor_real),
+            borderColor: 'rgba(192, 57, 43, 0)',
+            showLine: false,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: 'rgba(192, 57, 43, 0.9)',
             pointBorderColor: '#ffffff',
-            pointBorderWidth: 2
+            pointBorderWidth: 1,
+            order: 1
           }
         ]
       },
