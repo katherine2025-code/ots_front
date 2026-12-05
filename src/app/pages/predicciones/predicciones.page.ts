@@ -44,7 +44,7 @@ export class PrediccionesPage implements OnInit {
   anioSel: number = new Date().getFullYear() + 1;
   aniosDisponibles: number[] = [];
 
-  // Modo de la sección protagonista: por feriado o proyección anual.
+  // Vista de la sección protagonista: por feriado o proyección anual.
   modoHero: 'feriado' | 'anual' = 'feriado';
 
   prediciendoFeriado: boolean = false;
@@ -62,69 +62,38 @@ export class PrediccionesPage implements OnInit {
   proyectandoAnio: boolean = false;
   resultadoAnual: any = null;
   chartAnual: any = null;
-  chartMensualBarras: any = null;
 
   // Catálogo simplificado para el <ion-select> del template. Se calcula UNA sola vez en ngOnInit
-  // (no como getter) para no recrear el arreglo en cada ciclo de detección de cambios, lo que
-  // junto con los ion-select podía dejar la detección girando y congelar la página.
+  // (no como getter) para no recrear el arreglo en cada ciclo de detección de cambios.
   feriadosCatalogo: Array<{ id: string; nombre: string; conDatos: boolean }> = [];
 
   // Info del feriado seleccionado (se recalcula solo al cambiar feriado/año, no en cada ciclo).
   feriadoInfo: { nombre: string; conDatos: boolean; rangoTexto: string } | null = null;
 
   // ==========================================
-  // MODO DE PREDICCIÓN (avanzado)
-  // ==========================================
-  modoPrediccion: 'simulador' | 'rango' = 'simulador';
-  mostrarAvanzado: boolean = false;
-
-  // ==========================================
   // ESTADOS DE CARGA
   // ==========================================
   entrenando: boolean = false;
-  prediciendo: boolean = false;
-  calculandoRango: boolean = false;
   cargandoHistoricas: boolean = false;
   modeloListo: boolean = false;
-  prediccionCargada: boolean = false;
 
   // ==========================================
-  // DATOS DE COMPARACIÓN Y PREDICCIÓN
+  // DATOS DE COMPARACIÓN Y VALIDACIÓN
   // ==========================================
   metricas: any = null;
   comparacion: any = null;
-  prediccion: any = null;
-  resultadoRango: any = null;
   prediccionesHistoricas: any[] = [];
 
-  modeloUsado: string = 'Modelo listo';
+  modeloUsado: string = 'Modelo ML';
+  precisionModelo: number = 0;
   precisionPromedio: number = 0;
   errorPromedio: number = 0;
   totalRegistrosAnalizados: number = 0;
 
   // ==========================================
-  // FORMULARIO SIMULADOR (1 DÍA)
-  // ==========================================
-  fechaObjetivo: string = '';
-  checkinNacionales: number = 50;
-  checkinExtranjeros: number = 10;
-  tarifaCobrada: number = 80;
-  temporada: string = 'Media';
-
-  // ==========================================
-  // FORMULARIO RANGO (INVESTIGADOR)
-  // ==========================================
-  fechaInicioRango: string = '';
-  fechaFinRango: string = '';
-
-  // ==========================================
   // CHARTS
   // ==========================================
   chartComparacion: any = null;
-  chartPrediccion: any = null;
-  chartRango: any = null;
-  chartDiaSemana: any = null;
-  chartTemporada: any = null;
   chartHistoricas: any = null;
 
   constructor(
@@ -145,9 +114,7 @@ export class PrediccionesPage implements OnInit {
     return this.authService.isSuperAdmin();
   }
 
-  // Administrador "puro" (no Super Administrador): no entrena modelos ni genera predicciones. La
-  // lista de resultados que podía validar/descartar se retiró (nada guardaba predicciones), así que
-  // solo ve un aviso que lo remite al dashboard.
+  // Administrador "puro" (no Super Administrador): no entrena modelos ni genera predicciones.
   get esSoloAdmin(): boolean {
     return this.isAdmin && !this.isSuperAdmin;
   }
@@ -157,7 +124,7 @@ export class PrediccionesPage implements OnInit {
   }
 
   // ==========================================
-  // NGONINIT
+  // NGONINIT — el tablero carga solo
   // ==========================================
   ngOnInit() {
     // Años disponibles para predecir feriados: desde el año actual hasta +4.
@@ -166,25 +133,22 @@ export class PrediccionesPage implements OnInit {
 
     // Catálogo e info del feriado: se calculan una sola vez aquí (no en getters del template).
     this.feriadosCatalogo = this.FERIADOS_CAT.map(f => ({ id: f.id, nombre: f.nombre, conDatos: f.conDatos }));
+
+    // Selecciona automáticamente el PRÓXIMO feriado (el más cercano a futuro).
+    this.seleccionarProximoFeriado();
     this.actualizarFeriadoInfo();
 
-    // Si es investigador, modo rango por defecto
-    if (this.isInvestigador) {
-      this.modoPrediccion = 'rango';
-    }
-
-    // Fechas por defecto
-    const hoy = new Date();
-    const manana = new Date();
-    manana.setDate(hoy.getDate() + 1);
-    this.fechaObjetivo = manana.toISOString().split('T')[0];
-
-    const masSieteDias = new Date();
-    masSieteDias.setDate(hoy.getDate() + 7);
-    this.fechaInicioRango = hoy.toISOString().split('T')[0];
-    this.fechaFinRango = masSieteDias.toISOString().split('T')[0];
-
+    // Carga métricas/comparación del modelo (para el header y el sustento).
     this.cargarMetricas();
+
+    if (this.isSuperAdmin || this.isInvestigador) {
+      // Predicción del próximo feriado, sin que el usuario pulse nada.
+      setTimeout(() => this.predecirFeriado(), 150);
+    }
+    if (this.isSuperAdmin) {
+      // Validación Real vs Predicho también se carga sola.
+      setTimeout(() => this.cargarPrediccionesHistoricas(), 400);
+    }
   }
 
   // ==========================================
@@ -198,6 +162,22 @@ export class PrediccionesPage implements OnInit {
       position: 'bottom'
     });
     await toast.present();
+  }
+
+  // ==========================================
+  // HANDLERS DE LOS SELECTORES (auto-predicción, sin botón)
+  // ==========================================
+  onModoHeroChange() {
+    if (this.modoHero === 'feriado') {
+      if (!this.resultadoFeriado) this.predecirFeriado();
+    } else {
+      if (!this.resultadoAnual) this.proyectarAnio();
+    }
+  }
+
+  onFeriadoChange() {
+    this.actualizarFeriadoInfo();
+    this.predecirFeriado();
   }
 
   // ==========================================
@@ -252,9 +232,29 @@ export class PrediccionesPage implements OnInit {
     return { inicio: this.fmtFecha(inicio), fin: this.fmtFecha(fin), oficialIni, oficialFin };
   }
 
+  // Selecciona el feriado cuyo inicio oficial es el más próximo a futuro (incluye hoy).
+  private seleccionarProximoFeriado(): void {
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const anioActual = hoy.getFullYear();
+    let mejor: { id: string; anio: number; t: number } | null = null;
+    for (const anio of [anioActual, anioActual + 1]) {
+      for (const f of this.FERIADOS_CAT) {
+        const v = this.ventanaFeriado(f.id, anio);
+        if (!v) continue;
+        const t = v.oficialIni.getTime();
+        if (t >= hoy.getTime() && (!mejor || t < mejor.t)) {
+          mejor = { id: f.id, anio, t };
+        }
+      }
+    }
+    if (mejor) {
+      this.feriadoSel = mejor.id;
+      this.anioSel = mejor.anio;
+    }
+  }
+
   // Recalcula el texto informativo del feriado seleccionado (nombre, rango de fechas y si tiene
-  // datos). Se llama al iniciar y al cambiar el feriado o el año (ionChange), NO en cada ciclo de
-  // detección de cambios.
+  // datos). Se llama al iniciar y al cambiar el feriado o el año (ionChange).
   actualizarFeriadoInfo(): void {
     const cat = this.FERIADOS_CAT.find(f => f.id === this.feriadoSel);
     const v = this.ventanaFeriado(this.feriadoSel, this.anioSel);
@@ -295,7 +295,6 @@ export class PrediccionesPage implements OnInit {
       this.feriadoMax = valores.length ? Math.round(Math.max(...valores)) : 0;
 
       setTimeout(() => this.crearGraficoFeriado(), 100);
-      this.mostrarToast(`Predicción de ${cat.nombre} ${this.anioSel} generada`, 'success');
     } catch (error) {
       console.error('Error prediciendo feriado:', error);
       this.mostrarToast('Error al generar la predicción. Verifique que exista un modelo entrenado.', 'danger');
@@ -432,11 +431,7 @@ export class PrediccionesPage implements OnInit {
         modelo: response?.modelo_usado || this.modeloUsado
       };
 
-      setTimeout(() => {
-        this.crearGraficoAnual();
-        this.crearGraficoMensualBarras();
-      }, 120);
-      this.mostrarToast(`Proyección anual ${anio} generada`, 'success');
+      setTimeout(() => this.crearGraficoAnual(), 120);
     } catch (error) {
       console.error('Error en proyección anual:', error);
       this.mostrarToast('Error al generar la proyección anual. Verifique que exista un modelo entrenado.', 'danger');
@@ -531,48 +526,6 @@ export class PrediccionesPage implements OnInit {
     });
   }
 
-  // Barras de ocupación promedio por mes (estilo imagen de referencia).
-  crearGraficoMensualBarras() {
-    const ctx = document.getElementById('chartMensualBarras') as HTMLCanvasElement;
-    if (!ctx || !this.resultadoAnual) return;
-
-    if (this.chartMensualBarras) this.chartMensualBarras.destroy();
-
-    const meses: any[] = this.resultadoAnual.meses;
-
-    this.chartMensualBarras = new Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: meses.map(m => m.nombre),
-        datasets: [{
-          label: 'Ocupación promedio (%)',
-          data: meses.map(m => m.valor),
-          backgroundColor: 'rgba(52, 152, 219, 0.8)',
-          borderColor: 'rgba(52, 152, 219, 1)',
-          borderWidth: 2,
-          borderRadius: 6
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          title: {
-            display: true,
-            text: `Ocupación promedio por mes — ${this.resultadoAnual.anio}`,
-            color: TITULO_CHART,
-            font: { size: 13, weight: 'bold' }
-          }
-        },
-        scales: {
-          x: { ticks: { color: EJE_TICK }, grid: { color: EJE_GRID } },
-          y: { beginAtZero: true, max: 100, ticks: { color: EJE_TICK }, grid: { color: EJE_GRID } }
-        }
-      }
-    });
-  }
-
   // ==========================================
   // MÉTRICAS Y MODELOS
   // ==========================================
@@ -581,13 +534,13 @@ export class PrediccionesPage implements OnInit {
       const response: any = await this.etlService.getMetricas().toPromise();
       this.metricas = response;
 
-      // /metricas del microservicio NO trae 'comparacion' ni 'mejor_modelo' (eso solo viene en la
-      // respuesta de POST /entrenar). Trae: entrenado (hay modelo en uso, aunque se esté
-      // reentrenando otro en segundo plano), estado_modelo, modelo_usado y metricas por algoritmo.
+      // /metricas del microservicio trae: entrenado, estado_modelo, modelo_usado y métricas por
+      // algoritmo. NO trae 'comparacion' (eso solo viene en POST /entrenar); la armamos aquí.
       if (response?.entrenado) {
         this.modeloListo = true;
-        this.modeloUsado = response.modelo_usado || 'Modelo listo';
+        this.modeloUsado = response.modelo_usado || 'Modelo ML';
         this.comparacion = this.armarComparacion(response.metricas, response.modelo_usado);
+        this.precisionModelo = this.precisionDelGanador();
         if (this.comparacion) {
           setTimeout(() => this.crearGraficoComparacion(), 100);
         }
@@ -597,10 +550,8 @@ export class PrediccionesPage implements OnInit {
     }
   }
 
-  // Arma 'comparacion' con el mismo formato que devuelve POST /entrenar (ver generar_comparacion en
-  // modelo.py del microservicio) a partir de las métricas por algoritmo de /metricas, para que el
-  // panel y el gráfico de comparación se vean al abrir la página y no solo justo después de
-  // entrenar. Devuelve null si no hay métricas (p. ej. un modelo antiguo sin modelo_ganador.json).
+  // Arma 'comparacion' con el mismo formato que devuelve POST /entrenar a partir de las métricas
+  // por algoritmo de /metricas. Devuelve null si no hay métricas.
   private armarComparacion(metricas: any, ganador: string): any {
     const rf = metricas?.['Random Forest'];
     if (!rf) return null;
@@ -619,6 +570,22 @@ export class PrediccionesPage implements OnInit {
     };
   }
 
+  // ¿El modelo en uso coincide con el de esta tarjeta? ('forest' | 'xgb' | 'ridge')
+  esGanador(clave: string): boolean {
+    return (this.modeloUsado || '').toLowerCase().includes(clave);
+  }
+
+  // Precisión del modelo en uso (para el badge del encabezado).
+  private precisionDelGanador(): number {
+    const c = this.comparacion;
+    if (!c) return 0;
+    if (this.esGanador('forest') && c.random_forest) return c.random_forest.precision || 0;
+    if (this.esGanador('xgb') && c.xgboost) return c.xgboost.precision || 0;
+    if (this.esGanador('ridge') && c.ridge) return c.ridge.precision || 0;
+    const m = c.random_forest || c.xgboost || c.ridge;
+    return m?.precision || 0;
+  }
+
   async entrenarModelo() {
     this.entrenando = true;
     try {
@@ -628,6 +595,7 @@ export class PrediccionesPage implements OnInit {
       this.comparacion = response.comparacion;
       this.modeloListo = true;
       this.modeloUsado = response.mejor_modelo || 'Modelo entrenado';
+      this.precisionModelo = this.precisionDelGanador();
 
       setTimeout(() => this.crearGraficoComparacion(), 100);
 
@@ -716,277 +684,7 @@ export class PrediccionesPage implements OnInit {
   }
 
   // ==========================================
-  // PREDICCIÓN SIMULADOR (1 DÍA)
-  // ==========================================
-  async predecir() {
-    this.prediciendo = true;
-    try {
-      // El simulador simplificado solo pide la fecha y la temporada; el backend completa los
-      // demás factores (check-in, tarifa, clima) con valores típicos de esa temporada.
-      const datos = {
-        fecha_objetivo: this.fechaObjetivo,
-        temporada: this.temporada
-      };
-
-      const response: any = await this.prediccionService.predecir(datos).toPromise();
-      this.prediccion = response;
-      this.prediccionCargada = true;
-
-      setTimeout(() => this.crearGraficoPrediccion(), 100);
-      this.mostrarToast('Predicción calculada correctamente', 'success');
-    } catch (error) {
-      console.error('Error prediciendo:', error);
-      this.mostrarToast('Error al generar predicción. Verifique que exista un modelo entrenado.', 'danger');
-    } finally {
-      this.prediciendo = false;
-    }
-  }
-
-  // ==========================================
-  // GRÁFICO PREDICCIÓN
-  // ==========================================
-  crearGraficoPrediccion() {
-    const ctx = document.getElementById('chartPrediccion') as HTMLCanvasElement;
-    if (!ctx || !this.prediccion) return;
-
-    if (this.chartPrediccion) this.chartPrediccion.destroy();
-
-    const valorPredicho = this.prediccion.ocupacion_predicha;
-    const minimo = this.prediccion.rango_prediccion?.minimo || valorPredicho - 5;
-    const maximo = this.prediccion.rango_prediccion?.maximo || valorPredicho + 5;
-
-    this.chartPrediccion = new Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: ['Valor Predicho', 'Rango Mínimo', 'Rango Máximo'],
-        datasets: [{
-          label: 'Ocupación (%)',
-          data: [valorPredicho, minimo, maximo],
-          backgroundColor: [
-            'rgba(16, 185, 129, 0.8)',
-            'rgba(245, 158, 11, 0.6)',
-            'rgba(245, 158, 11, 0.6)'
-          ],
-          borderColor: [
-            'rgba(16, 185, 129, 1)',
-            'rgba(245, 158, 11, 1)',
-            'rgba(245, 158, 11, 1)'
-          ],
-          borderWidth: 2
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { position: 'bottom', labels: { color: LEYENDA } },
-          title: {
-            display: true,
-            text: `Predicción con ${this.prediccion.modelo || 'Modelo ML'}`,
-            color: TITULO_CHART,
-            font: { size: 14, weight: 'bold' }
-          }
-        },
-        scales: {
-          x: { ticks: { color: EJE_TICK }, grid: { color: EJE_GRID } },
-          y: {
-            beginAtZero: true,
-            max: 100,
-            title: { display: true, text: 'Ocupación (%)', color: EJE_TICK },
-            ticks: { color: EJE_TICK }, grid: { color: EJE_GRID }
-          }
-        }
-      }
-    });
-  }
-
-  // ==========================================
-  // PREDICCIÓN POR RANGO (INVESTIGADOR)
-  // ==========================================
-  seleccionarRangoRapido(dias: number) {
-    const hoy = new Date();
-    const fin = new Date();
-    fin.setDate(hoy.getDate() + dias);
-
-    this.fechaInicioRango = hoy.toISOString().split('T')[0];
-    this.fechaFinRango = fin.toISOString().split('T')[0];
-    this.predecirRango();
-  }
-
-  onFechaRangoChange() {
-    if (this.fechaInicioRango && this.fechaFinRango) {
-      const start = new Date(this.fechaInicioRango);
-      const end = new Date(this.fechaFinRango);
-      if (start <= end) {
-        this.predecirRango();
-      }
-    }
-  }
-
-  async predecirRango() {
-    if (!this.fechaInicioRango || !this.fechaFinRango) {
-      this.mostrarToast('Por favor seleccione una fecha de inicio y una fecha de fin.', 'warning');
-      return;
-    }
-
-    this.calculandoRango = true;
-    try {
-      const response: any = await this.prediccionService
-        .predecirRango(this.fechaInicioRango, this.fechaFinRango)
-        .toPromise();
-
-      this.resultadoRango = response;
-
-      setTimeout(() => this.crearGraficoRango(), 100);
-      this.mostrarToast(`Proyección para ${response.total_dias} días generada`, 'success');
-    } catch (error) {
-      console.error('Error al proyectar rango:', error);
-      this.mostrarToast('Error al proyectar el rango de fechas.', 'danger');
-    } finally {
-      this.calculandoRango = false;
-    }
-  }
-
-  // ==========================================
-  // GRÁFICO RANGO
-  // ==========================================
-  crearGraficoRango() {
-    const ctx = document.getElementById('chartRango') as HTMLCanvasElement;
-    if (!ctx || !this.resultadoRango) return;
-
-    if (this.chartRango) this.chartRango.destroy();
-
-    const predicciones: any[] = this.resultadoRango.predicciones_diarias || [];
-
-    this.chartRango = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: predicciones.map((p: any) => p.fecha),
-        datasets: [{
-          label: 'Ocupación Predicha (%)',
-          data: predicciones.map((p: any) => p.ocupacion_predicha),
-          // Estilo "electrocardiograma" unificado (igual que el gráfico por feriado).
-          borderColor: 'rgba(42, 111, 151, 1)',
-          backgroundColor: 'rgba(42, 111, 151, 0.12)',
-          borderWidth: 3,
-          tension: 0.35,
-          fill: true,
-          pointRadius: 5,
-          pointHoverRadius: 7,
-          pointBackgroundColor: 'rgba(142, 68, 173, 1)',
-          pointBorderColor: '#ffffff',
-          pointBorderWidth: 2
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { position: 'bottom', labels: { color: LEYENDA } },
-          title: {
-            display: true,
-            text: `Tendencia de Ocupación (${this.resultadoRango.fecha_inicio} a ${this.resultadoRango.fecha_fin})`,
-            color: TITULO_CHART,
-            font: { size: 13, weight: 'bold' }
-          }
-        },
-        scales: {
-          x: { ticks: { color: EJE_TICK }, grid: { color: EJE_GRID } },
-          y: {
-            beginAtZero: true,
-            max: 100,
-            title: { display: true, text: 'Ocupación (%)', color: EJE_TICK },
-            ticks: { color: EJE_TICK }, grid: { color: EJE_GRID }
-          }
-        }
-      }
-    });
-
-    // Gráficos secundarios
-    this.crearGraficoDiaSemana();
-    this.crearGraficoTemporada();
-  }
-
-  // ==========================================
-  // GRÁFICO DÍA DE SEMANA
-  // ==========================================
-  crearGraficoDiaSemana() {
-    const ctx = document.getElementById('chartDiaSemana') as HTMLCanvasElement;
-    if (!ctx || !this.resultadoRango?.promedios_dia_semana) return;
-
-    if (this.chartDiaSemana) this.chartDiaSemana.destroy();
-
-    const dataMap = this.resultadoRango.promedios_dia_semana;
-    const labels = Object.keys(dataMap);
-    const values = Object.values(dataMap);
-
-    this.chartDiaSemana = new Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: labels,
-        datasets: [{
-          label: 'Promedio Ocupación (%)',
-          data: values,
-          backgroundColor: 'rgba(52, 152, 219, 0.8)',
-          borderColor: 'rgba(52, 152, 219, 1)',
-          borderWidth: 2
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          title: { display: true, text: 'Ocupación por Día de Semana', color: TITULO_CHART, font: { size: 12, weight: 'bold' } }
-        },
-        scales: {
-          x: { ticks: { color: EJE_TICK }, grid: { color: EJE_GRID } },
-          y: { beginAtZero: true, max: 100, ticks: { color: EJE_TICK }, grid: { color: EJE_GRID } }
-        }
-      }
-    });
-  }
-
-  // ==========================================
-  // GRÁFICO TEMPORADA
-  // ==========================================
-  crearGraficoTemporada() {
-    const ctx = document.getElementById('chartTemporada') as HTMLCanvasElement;
-    if (!ctx || !this.resultadoRango?.promedios_temporada) return;
-
-    if (this.chartTemporada) this.chartTemporada.destroy();
-
-    const dataMap = this.resultadoRango.promedios_temporada;
-    const labels = Object.keys(dataMap);
-    const values = Object.values(dataMap);
-
-    this.chartTemporada = new Chart(ctx, {
-      type: 'doughnut',
-      data: {
-        labels: labels,
-        datasets: [{
-          data: values,
-          backgroundColor: [
-            'rgba(231, 76, 60, 0.8)',
-            'rgba(241, 196, 15, 0.8)',
-            'rgba(46, 204, 113, 0.8)'
-          ],
-          borderWidth: 2
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { position: 'bottom', labels: { color: LEYENDA } },
-          title: { display: true, text: 'Comparación por Temporada', color: TITULO_CHART, font: { size: 12, weight: 'bold' } }
-        }
-      }
-    });
-  }
-
-  // ==========================================
-  // PREDICCIONES HISTÓRICAS (ADMIN)
+  // VALIDACIÓN REAL VS PREDICHO (carga sola)
   // ==========================================
   async cargarPrediccionesHistoricas() {
     this.cargandoHistoricas = true;
@@ -997,21 +695,17 @@ export class PrediccionesPage implements OnInit {
       this.precisionPromedio = response.precision_promedio || 0;
       this.errorPromedio = response.error_promedio || 0;
       this.totalRegistrosAnalizados = response.total_registros || 0;
-      this.modeloUsado = response.modelo_usado || 'Modelo histórico';
-
 
       setTimeout(() => this.crearGraficoHistoricas(), 100);
-      this.mostrarToast(`${response.total_registros} registros históricos validados`, 'success');
     } catch (error) {
       console.error('Error cargando predicciones históricas:', error);
-      this.mostrarToast('Error cargando predicciones históricas. Entrene el modelo primero.', 'warning');
     } finally {
       this.cargandoHistoricas = false;
     }
   }
 
   // ==========================================
-  // GRÁFICO HISTÓRICAS
+  // GRÁFICO HISTÓRICAS (Real vs Predicho)
   // ==========================================
   crearGraficoHistoricas() {
     const ctx = document.getElementById('chartHistoricas') as HTMLCanvasElement;
@@ -1079,26 +773,5 @@ export class PrediccionesPage implements OnInit {
         }
       }
     });
-  }
-
-  // ==========================================
-  // MÉTODOS DE UTILIDAD
-  // ==========================================
-  getPrecisionClass(precision: number): string {
-    if (precision >= 90) return 'high';
-    if (precision >= 70) return 'medium';
-    return 'low';
-  }
-
-  getOcupacionClass(valor: number): string {
-    if (valor >= 80) return 'alta';
-    if (valor >= 50) return 'media';
-    return 'baja';
-  }
-
-  getOcupacionLabel(valor: number): string {
-    if (valor >= 80) return 'Alta';
-    if (valor >= 50) return 'Media';
-    return 'Baja';
   }
 }

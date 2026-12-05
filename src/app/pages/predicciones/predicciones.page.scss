@@ -198,6 +198,85 @@
   --background: var(--ots-surface-soft);
 }
 
+// ===== BARRA DE CONTROL DEL TABLERO (vista + selector) =====
+.pred-toolbar {
+  .selectores {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    max-width: 680px;
+    ion-item {
+      --padding-start: 12px; --inner-padding-end: 12px;
+      --background: var(--ots-surface-alt);
+      --color: var(--ots-text);
+      --border-radius: 10px;
+      border: 1px solid var(--ots-border);
+      border-radius: 10px;
+    }
+  }
+}
+
+// ===== FILA DE CARGA =====
+.cargando {
+  display: flex; align-items: center; gap: 10px;
+  padding: 24px 4px; color: var(--ots-text-muted); font-size: 14px;
+  ion-spinner { width: 22px; height: 22px; color: var(--ion-color-primary); }
+}
+
+// ===== LÍNEA DE CONTEXTO (feriado / nota) =====
+.contexto {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--ots-primary-soft);
+  border-radius: 10px;
+  padding: 12px 14px; margin: 16px 0;
+  font-size: 14px; color: #334155; line-height: 1.5;
+  ion-icon { font-size: 20px; color: var(--ion-color-primary); flex: 0 0 auto; margin-top: 1px; }
+  strong { color: var(--ots-text); }
+  .proy { color: var(--ots-warning, #b45309); font-weight: 600; }
+}
+
+// ===== TARJETAS KPI (número grande, estilo tablero) =====
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px; margin: 18px 0;
+}
+
+.stat-tile {
+  display: flex; flex-direction: column; gap: 4px;
+  background: var(--ots-surface);
+  border: 1px solid var(--ots-border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  box-shadow: var(--ots-shadow-sm);
+
+  .stat-label {
+    font-size: 12px; color: var(--ots-text-muted);
+    text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600;
+  }
+  .stat-value {
+    font-size: 40px; font-weight: 800; line-height: 1;
+    color: var(--ots-text); font-variant-numeric: tabular-nums;
+    small { font-size: 20px; font-weight: 700; color: var(--ots-text-muted); margin-left: 1px; }
+    &.small { font-size: 22px; font-weight: 700; }
+  }
+  .stat-sub { font-size: 12px; color: var(--ots-text-muted); }
+
+  // Tarjeta protagonista: acento primario + número en color.
+  &.hero {
+    border-top: 3px solid var(--ion-color-primary);
+    background: linear-gradient(180deg, var(--ots-primary-soft), var(--ots-surface) 60%);
+    .stat-value { color: var(--ion-color-primary); }
+  }
+}
+
+// ===== PIE DE ACCIONES (re-entrenar) =====
+.acciones-pie {
+  display: flex; justify-content: flex-end;
+  margin-top: 20px; padding-top: 16px;
+  border-top: 1px dashed var(--ots-border);
+}
+
 .quick-ranges {
   display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
   ion-chip { cursor: pointer; }
@@ -288,4 +367,6 @@ ion-button[expand="block"] { margin: 10px 0; --box-shadow: none; }
   .section-header h2 { font-size: 16px; }
   .result-card .result-value { flex-direction: column; text-align: center; gap: 8px; .value-number { font-size: 30px; } }
   .result-card .result-range { grid-template-columns: 1fr; }
+  .stat-tile .stat-value { font-size: 32px; }
+  .pred-toolbar .selectores { grid-template-columns: 1fr; }
 }
