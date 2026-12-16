@@ -1,4 +1,4 @@
-<ion-content class="ion-padding">
+<ion-content class="ion-padding pred-page">
   <!-- HEADER -->
   <div class="page-header">
     <div class="header-left">
@@ -6,10 +6,10 @@
       <p class="subtitle">Estimación de ocupación hotelera por feriado con Machine Learning</p>
     </div>
     <div class="header-right">
-      <ion-badge color="primary" class="model-badge">
-        <ion-icon name="pulse-outline"></ion-icon>
-        {{ modeloUsado }}<span *ngIf="precisionModelo"> · {{ precisionModelo }}% precisión</span>
-      </ion-badge>
+      <span class="model-badge">
+        <ion-icon name="ellipse" class="dot"></ion-icon>
+        <span class="model-badge-text">{{ modeloUsado }}<span *ngIf="precisionModelo"> · {{ precisionModelo }}% precisión</span></span>
+      </span>
     </div>
   </div>
 
@@ -67,98 +67,123 @@
 
     <!-- ================= VISTA: POR FERIADO ================= -->
     <ng-container *ngIf="modoHero === 'feriado' && resultadoFeriado && !prediciendoFeriado">
-      <p class="contexto">
-        <ion-icon name="calendar-outline"></ion-icon>
-        <span>
-          <strong>{{ resultadoFeriadoNombre }} {{ resultadoFeriadoAnio }}</strong>
-          <span *ngIf="feriadoInfo"> — {{ feriadoInfo.rangoTexto }}</span>
-          <span *ngIf="feriadoInfo && !feriadoInfo.conDatos" class="proy"> · proyección del modelo (sin datos históricos de este feriado)</span>
+      <!-- Banda de aviso (contexto del feriado) -->
+      <div class="notice-strip">
+        <ion-icon name="information-circle-outline"></ion-icon>
+        <span class="notice-title">{{ resultadoFeriadoNombre }} {{ resultadoFeriadoAnio }}<span
+            *ngIf="feriadoInfo"> — {{ feriadoInfo.rangoTexto }}</span></span>
+        <span *ngIf="feriadoInfo && !feriadoInfo.conDatos" class="notice-pill">
+          Proyección del modelo (sin datos históricos de este feriado)
         </span>
-      </p>
+      </div>
 
       <!-- Tarjetas (KPI) -->
       <div class="stat-grid">
         <div class="stat-tile hero">
-          <span class="stat-label">Ocupación hotelera esperada</span>
+          <div class="stat-top">
+            <span class="stat-label">Ocupación hotelera esperada</span>
+            <ion-icon class="stat-icon" name="bed-outline"></ion-icon>
+          </div>
           <span class="stat-value">{{ resultadoFeriado.ocupacion_promedio }}<small>%</small></span>
-          <span class="stat-sub">promedio del feriado</span>
+          <span class="stat-sub">promedio proyectado del feriado</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-label">Día pico</span>
+          <div class="stat-top">
+            <span class="stat-label">Día pico</span>
+            <ion-icon class="stat-icon" name="trending-up-outline"></ion-icon>
+          </div>
           <span class="stat-value">{{ resultadoFeriado.dia_pico?.ocupacion_predicha || 0 }}<small>%</small></span>
           <span class="stat-sub">máxima ocupación</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-label">Rango estimado</span>
+          <div class="stat-top">
+            <span class="stat-label">Rango estimado</span>
+            <ion-icon class="stat-icon" name="resize-outline"></ion-icon>
+          </div>
           <span class="stat-value">{{ feriadoMin }}<small>–{{ feriadoMax }}%</small></span>
           <span class="stat-sub">mínimo a máximo</span>
         </div>
       </div>
 
-      <!-- Gráfico electrocardiograma -->
-      <div class="chart-container">
-        <canvas id="chartFeriado"></canvas>
-      </div>
+      <!-- Bento: gráfica (área) + detalle por día -->
+      <div class="bento-row">
+        <div class="chart-container bento-chart">
+          <canvas id="chartFeriado"></canvas>
+        </div>
 
-      <!-- Detalle por día -->
-      <div class="table-container" *ngIf="resultadoFeriado.predicciones_diarias?.length">
-        <h3>Detalle por día</h3>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Día</th>
-                <th>Temporada</th>
-                <th>Ocupación esperada</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let item of resultadoFeriado.predicciones_diarias">
-                <td>{{ item.fecha | date:'dd/MM/yyyy' }}</td>
-                <td>{{ item.dia_semana }}</td>
-                <td>
-                  <ion-badge
-                    [color]="item.temporada === 'Alta' ? 'danger' : item.temporada === 'Media' ? 'warning' : 'medium'">
-                    {{ item.temporada }}
-                  </ion-badge>
-                </td>
-                <td><strong>{{ item.ocupacion_predicha }}%</strong></td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="table-container bento-table" *ngIf="resultadoFeriado.predicciones_diarias?.length">
+          <h3>Detalle por día</h3>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Día</th>
+                  <th>Temporada</th>
+                  <th class="num">Ocupación</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let item of resultadoFeriado.predicciones_diarias">
+                  <td class="mono">{{ item.fecha | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ item.dia_semana }}</td>
+                  <td>
+                    <span class="chip"
+                      [class.chip-alta]="item.temporada === 'Alta'"
+                      [class.chip-media]="item.temporada === 'Media'"
+                      [class.chip-baja]="item.temporada !== 'Alta' && item.temporada !== 'Media'">
+                      {{ item.temporada }}
+                    </span>
+                  </td>
+                  <td class="num mono"><strong>{{ item.ocupacion_predicha }}%</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </ng-container>
 
     <!-- ================= VISTA: PROYECCIÓN ANUAL ================= -->
     <ng-container *ngIf="modoHero === 'anual' && resultadoAnual && !proyectandoAnio">
-      <p class="contexto">
+      <div class="notice-strip">
         <ion-icon name="information-circle-outline"></ion-icon>
-        <span>Proyección <strong>mes a mes</strong> para {{ resultadoAnual.anio }}. La franja sombreada
-          es la banda de confianza (± el error del modelo). Toda la curva es un pronóstico, no datos reales.</span>
-      </p>
+        <span class="notice-title">Proyección mes a mes — {{ resultadoAnual.anio }}</span>
+        <span class="notice-pill">La curva completa es un pronóstico, no datos reales</span>
+      </div>
 
       <div class="stat-grid">
         <div class="stat-tile hero">
-          <span class="stat-label">Ocupación promedio {{ resultadoAnual.anio }}</span>
+          <div class="stat-top">
+            <span class="stat-label">Ocupación promedio {{ resultadoAnual.anio }}</span>
+            <ion-icon class="stat-icon" name="stats-chart-outline"></ion-icon>
+          </div>
           <span class="stat-value">{{ resultadoAnual.promedio }}<small>%</small></span>
           <span class="stat-sub">media anual proyectada</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-label">Mes pico</span>
+          <div class="stat-top">
+            <span class="stat-label">Mes pico</span>
+            <ion-icon class="stat-icon" name="trending-up-outline"></ion-icon>
+          </div>
           <span class="stat-value small">{{ resultadoAnual.pico?.nombre || '-' }}</span>
           <span class="stat-sub">{{ resultadoAnual.pico?.valor || 0 }}% ocupación</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-label">Mes más bajo</span>
+          <div class="stat-top">
+            <span class="stat-label">Mes más bajo</span>
+            <ion-icon class="stat-icon" name="trending-down-outline"></ion-icon>
+          </div>
           <span class="stat-value small">{{ resultadoAnual.valle?.nombre || '-' }}</span>
           <span class="stat-sub">{{ resultadoAnual.valle?.valor || 0 }}% ocupación</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-label">Margen de error</span>
+          <div class="stat-top">
+            <span class="stat-label">Margen de error</span>
+            <ion-icon class="stat-icon" name="git-compare-outline"></ion-icon>
+          </div>
           <span class="stat-value">±{{ resultadoAnual.rmse }}<small>%</small></span>
-          <span class="stat-sub">banda de confianza</span>
+          <span class="stat-sub">banda de confianza (RMSE)</span>
         </div>
       </div>
 
@@ -175,15 +200,15 @@
             <thead>
               <tr>
                 <th>Mes</th>
-                <th>Ocupación esperada</th>
-                <th>Banda de confianza</th>
+                <th class="num">Ocupación esperada</th>
+                <th class="num">Banda de confianza</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let m of resultadoAnual.meses">
                 <td>{{ m.nombre }}</td>
-                <td><strong>{{ m.valor }}%</strong></td>
-                <td>{{ m.inf }}% – {{ m.sup }}%</td>
+                <td class="num mono"><strong>{{ m.valor }}%</strong></td>
+                <td class="num mono">{{ m.inf }}% – {{ m.sup }}%</td>
               </tr>
             </tbody>
           </table>
@@ -202,7 +227,7 @@
         <ion-icon name="shield-checkmark-outline" class="section-icon"></ion-icon>
         Sustento del modelo
       </h2>
-      <p>Se entrenaron y compararon tres modelos de Machine Learning. Mientras más alta sea la
+      <p>Se entrenaron y compararon varios modelos de Machine Learning. Mientras más alta sea la
         <strong>precisión</strong> y el <strong>R²</strong>, y más bajos el <strong>error (RMSE y MAE)</strong>,
         mejor predice ese modelo. El <strong>Baseline</strong> es la referencia a vencer.</p>
     </div>
@@ -285,17 +310,26 @@
 
       <div class="stat-grid" *ngIf="prediccionesHistoricas.length > 0 && !cargandoHistoricas">
         <div class="stat-tile hero">
-          <span class="stat-label">Precisión</span>
+          <div class="stat-top">
+            <span class="stat-label">Precisión</span>
+            <ion-icon class="stat-icon" name="checkmark-done-outline"></ion-icon>
+          </div>
           <span class="stat-value">{{ precisionPromedio }}<small>%</small></span>
           <span class="stat-sub">real vs predicho</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-label">Error promedio</span>
+          <div class="stat-top">
+            <span class="stat-label">Error promedio</span>
+            <ion-icon class="stat-icon" name="git-compare-outline"></ion-icon>
+          </div>
           <span class="stat-value">±{{ errorPromedio }}<small>%</small></span>
           <span class="stat-sub">desviación media</span>
         </div>
         <div class="stat-tile">
-          <span class="stat-label">Registros</span>
+          <div class="stat-top">
+            <span class="stat-label">Registros</span>
+            <ion-icon class="stat-icon" name="layers-outline"></ion-icon>
+          </div>
           <span class="stat-value">{{ totalRegistrosAnalizados }}</span>
           <span class="stat-sub">validados</span>
         </div>
@@ -312,22 +346,25 @@
             <thead>
               <tr>
                 <th>Fecha</th>
-                <th>Real</th>
-                <th>Predicho</th>
-                <th>Error</th>
-                <th>Precisión</th>
+                <th class="num">Real</th>
+                <th class="num">Predicho</th>
+                <th class="num">Error</th>
+                <th class="num">Precisión</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let pred of prediccionesHistoricas | slice:0:10">
-                <td>{{ pred.fecha | date:'dd/MM/yyyy' }}</td>
-                <td>{{ pred.valor_real }}%</td>
-                <td [class.success]="pred.error < 5" [class.error]="pred.error >= 5">{{ pred.valor_predicho }}%</td>
-                <td>±{{ pred.error }}%</td>
-                <td>
-                  <ion-badge [color]="pred.precision >= 90 ? 'success' : pred.precision >= 70 ? 'warning' : 'danger'">
+                <td class="mono">{{ pred.fecha | date:'dd/MM/yyyy' }}</td>
+                <td class="num mono">{{ pred.valor_real }}%</td>
+                <td class="num mono" [class.success]="pred.error < 5" [class.error]="pred.error >= 5">{{ pred.valor_predicho }}%</td>
+                <td class="num mono">±{{ pred.error }}%</td>
+                <td class="num">
+                  <span class="chip"
+                    [class.chip-alta]="pred.precision < 70"
+                    [class.chip-media]="pred.precision >= 70 && pred.precision < 90"
+                    [class.chip-ok]="pred.precision >= 90">
                     {{ pred.precision }}%
-                  </ion-badge>
+                  </span>
                 </td>
               </tr>
             </tbody>

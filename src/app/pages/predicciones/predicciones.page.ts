@@ -8,11 +8,19 @@ import { AuthService } from 'src/app/core/services/auth.service';
 import { PrediccionService } from 'src/app/core/services/prediccion.service';
 
 
-// Colores de ejes y textos de los gráficos sobre fondo blanco.
-const EJE_TICK = '#64748b';
-const EJE_GRID = 'rgba(15, 23, 42, 0.06)';
-const LEYENDA = '#475569';
-const TITULO_CHART = '#0f172a';
+// Colores de ejes y textos de los gráficos sobre fondo blanco (paleta Material 3 del rediseño).
+const EJE_TICK = '#41484D';
+const EJE_GRID = 'rgba(17, 20, 22, 0.08)';
+const LEYENDA = '#41484D';
+const TITULO_CHART = '#191C1E';
+
+// Colores de datos (mockup M3): navy = tendencia/predicho, teal = acento, rojo = valor real.
+const C_NAVY = '#0B4F6C';
+const C_NAVY_FILL = 'rgba(11, 79, 108, 0.12)';
+const C_TEAL = '#0F766E';
+const C_XGB = '#D97706';
+const C_BASELINE = '#94A3B8';
+const C_ACTUAL = '#DC2626';
 
 @Component({
   selector: 'app-predicciones',
@@ -324,15 +332,15 @@ export class PrediccionesPage implements OnInit {
           data: dias.map((d: any) => d.ocupacion_predicha),
           // Estilo "electrocardiograma": línea de tendencia continua con área suave
           // bajo la curva, para leer cómo sube/baja la ocupación a lo largo del feriado.
-          borderColor: 'rgba(42, 111, 151, 1)',
-          backgroundColor: 'rgba(42, 111, 151, 0.12)',
+          borderColor: C_NAVY,
+          backgroundColor: C_NAVY_FILL,
           borderWidth: 3,
           tension: 0.35,
           fill: true,
           pointRadius: 5,
           pointHoverRadius: 7,
-          pointBackgroundColor: 'rgba(142, 68, 173, 1)',
-          pointBorderColor: '#ffffff',
+          pointBackgroundColor: '#ffffff',
+          pointBorderColor: C_NAVY,
           pointBorderWidth: 2
         }]
       },
@@ -462,8 +470,8 @@ export class PrediccionesPage implements OnInit {
             // Límite inferior (invisible, sirve de base para la banda)
             label: 'Límite inferior',
             data: inf,
-            borderColor: 'rgba(42, 111, 151, 0)',
-            backgroundColor: 'rgba(42, 111, 151, 0.12)',
+            borderColor: 'rgba(11, 79, 108, 0)',
+            backgroundColor: 'rgba(11, 79, 108, 0.10)',
             pointRadius: 0,
             fill: false,
             tension: 0.35
@@ -472,8 +480,8 @@ export class PrediccionesPage implements OnInit {
             // Límite superior: rellena hacia el dataset anterior (la banda)
             label: 'Banda de confianza (± error)',
             data: sup,
-            borderColor: 'rgba(42, 111, 151, 0)',
-            backgroundColor: 'rgba(42, 111, 151, 0.15)',
+            borderColor: 'rgba(11, 79, 108, 0)',
+            backgroundColor: 'rgba(11, 79, 108, 0.14)',
             pointRadius: 0,
             fill: '-1',
             tension: 0.35
@@ -482,15 +490,15 @@ export class PrediccionesPage implements OnInit {
             // Estilo "electrocardiograma" unificado (la banda de confianza va aparte).
             label: 'Ocupación proyectada (%)',
             data: valores,
-            borderColor: 'rgba(42, 111, 151, 1)',
-            backgroundColor: 'rgba(42, 111, 151, 0.1)',
+            borderColor: C_NAVY,
+            backgroundColor: C_NAVY_FILL,
             borderWidth: 3,
             tension: 0.35,
             fill: false,
             pointRadius: 5,
             pointHoverRadius: 7,
-            pointBackgroundColor: 'rgba(142, 68, 173, 1)',
-            pointBorderColor: '#ffffff',
+            pointBackgroundColor: '#ffffff',
+            pointBorderColor: C_NAVY,
             pointBorderWidth: 2
           }
         ]
@@ -626,15 +634,15 @@ export class PrediccionesPage implements OnInit {
       {
         label: 'Random Forest',
         data: [rf.precision, rf.r2 * 100, rf.mae],
-        backgroundColor: 'rgba(42, 111, 151, 0.85)',
-        borderColor: 'rgba(42, 111, 151, 1)',
+        backgroundColor: 'rgba(11, 79, 108, 0.85)',
+        borderColor: C_NAVY,
         borderWidth: 2
       },
       {
         label: 'XGBoost',
         data: [xgb.precision, xgb.r2 * 100, xgb.mae],
-        backgroundColor: 'rgba(245, 158, 11, 0.8)',
-        borderColor: 'rgba(245, 158, 11, 1)',
+        backgroundColor: 'rgba(217, 119, 6, 0.8)',
+        borderColor: C_XGB,
         borderWidth: 2
       }
     ];
@@ -642,8 +650,8 @@ export class PrediccionesPage implements OnInit {
       datasets.push({
         label: 'Ridge (Lineal)',
         data: [ridge.precision, ridge.r2 * 100, ridge.mae],
-        backgroundColor: 'rgba(47, 143, 141, 0.8)',
-        borderColor: 'rgba(47, 143, 141, 1)',
+        backgroundColor: 'rgba(15, 118, 110, 0.8)',
+        borderColor: C_TEAL,
         borderWidth: 2
       });
     }
@@ -652,7 +660,7 @@ export class PrediccionesPage implements OnInit {
         label: 'Baseline (promedio)',
         data: [baseline.precision, baseline.r2 * 100, baseline.mae],
         backgroundColor: 'rgba(148, 163, 184, 0.7)',
-        borderColor: 'rgba(148, 163, 184, 1)',
+        borderColor: C_BASELINE,
         borderWidth: 2
       });
     }
@@ -727,8 +735,8 @@ export class PrediccionesPage implements OnInit {
             // ("montaña" de fondo); REAL = puntos dispersos observados encima.
             label: 'Predicho (tendencia)',
             data: sorted.map((p: any) => p.valor_predicho),
-            borderColor: 'rgba(42, 111, 151, 1)',
-            backgroundColor: 'rgba(42, 111, 151, 0.15)',
+            borderColor: C_NAVY,
+            backgroundColor: 'rgba(11, 79, 108, 0.15)',
             borderWidth: 3,
             tension: 0.35,
             fill: true,
@@ -739,11 +747,11 @@ export class PrediccionesPage implements OnInit {
           {
             label: 'Real (observado)',
             data: sorted.map((p: any) => p.valor_real),
-            borderColor: 'rgba(192, 57, 43, 0)',
+            borderColor: 'rgba(220, 38, 38, 0)',
             showLine: false,
             pointRadius: 4,
             pointHoverRadius: 6,
-            pointBackgroundColor: 'rgba(192, 57, 43, 0.9)',
+            pointBackgroundColor: C_ACTUAL,
             pointBorderColor: '#ffffff',
             pointBorderWidth: 1,
             order: 1
