@@ -122,13 +122,20 @@ export class PrediccionesPage implements OnInit {
     return this.authService.isSuperAdmin();
   }
 
-  // Administrador "puro" (no Super Administrador): no entrena modelos ni genera predicciones.
+  // Administrador "puro" (no Super Administrador): no entrena modelos (eso es solo del
+  // Super Administrador), pero SÍ puede ver las predicciones y el sustento.
   get esSoloAdmin(): boolean {
     return this.isAdmin && !this.isSuperAdmin;
   }
 
   get isInvestigador(): boolean {
     return this.authService.isInvestigador();
+  }
+
+  // Puede VER predicciones y sustento: todos los roles menos Encuestador
+  // (Super Administrador = 0, Administrador = 1, Investigador = 2).
+  get puedeVer(): boolean {
+    return this.isAdmin || this.isInvestigador;
   }
 
   // ==========================================
@@ -142,18 +149,16 @@ export class PrediccionesPage implements OnInit {
     // Catálogo e info del feriado: se calculan una sola vez aquí (no en getters del template).
     this.feriadosCatalogo = this.FERIADOS_CAT.map(f => ({ id: f.id, nombre: f.nombre, conDatos: f.conDatos }));
 
-    // Selecciona automáticamente el PRÓXIMO feriado (el más cercano a futuro).
+    // Selecciona automáticamente el PRÓXIMO feriado CON DATOS (para que el tablero abra mostrando
+    // una predicción con respaldo real, no un feriado "sin datos históricos" como Navidad/Año Nuevo).
     this.seleccionarProximoFeriado();
     this.actualizarFeriadoInfo();
 
-    // Carga métricas/comparación del modelo (para el header y el sustento).
-    this.cargarMetricas();
-
-    if (this.isSuperAdmin || this.isInvestigador) {
+    if (this.puedeVer) {
+      // Carga métricas/comparación del modelo (para el header y el sustento).
+      this.cargarMetricas();
       // Predicción del próximo feriado, sin que el usuario pulse nada.
       setTimeout(() => this.predecirFeriado(), 150);
-    }
-    if (this.isSuperAdmin) {
       // Validación Real vs Predicho también se carga sola.
       setTimeout(() => this.cargarPrediccionesHistoricas(), 400);
     }
@@ -240,13 +245,16 @@ export class PrediccionesPage implements OnInit {
     return { inicio: this.fmtFecha(inicio), fin: this.fmtFecha(fin), oficialIni, oficialFin };
   }
 
-  // Selecciona el feriado cuyo inicio oficial es el más próximo a futuro (incluye hoy).
+  // Selecciona el feriado CON DATOS cuyo inicio oficial es el más próximo a futuro (incluye hoy).
+  // Se ignoran los feriados sin datos históricos (Navidad, Año Nuevo, etc.) para que el tablero
+  // no abra mostrando una "proyección sin datos"; esos siguen disponibles en el desplegable.
   private seleccionarProximoFeriado(): void {
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
     const anioActual = hoy.getFullYear();
     let mejor: { id: string; anio: number; t: number } | null = null;
     for (const anio of [anioActual, anioActual + 1]) {
       for (const f of this.FERIADOS_CAT) {
+        if (!f.conDatos) continue;  // el valor por defecto siempre es un feriado con respaldo real
         const v = this.ventanaFeriado(f.id, anio);
         if (!v) continue;
         const t = v.oficialIni.getTime();

@@ -15,9 +15,9 @@
 
   <!-- ============================================================= -->
   <!-- TABLERO DE PREDICCIÓN (carga solo; un único selector)         -->
-  <!-- Super Administrador e Investigador                            -->
+  <!-- Todos los roles menos Encuestador (SuperAdmin, Admin, Invest.) -->
   <!-- ============================================================= -->
-  <div class="section-card destacada" *ngIf="isSuperAdmin || isInvestigador">
+  <div class="section-card destacada" *ngIf="puedeVer">
 
     <!-- Barra de control: vista + selector (sin botón "Predecir") -->
     <div class="pred-toolbar">
@@ -218,10 +218,11 @@
   </div>
 
   <!-- ============================================================= -->
-  <!-- SUSTENTO DEL MODELO (SOLO SUPER ADMINISTRADOR)                -->
+  <!-- SUSTENTO DEL MODELO (todos menos Encuestador; ver resultados) -->
   <!-- Comparación de modelos + validación Real vs Predicho          -->
+  <!-- Re-entrenar es SOLO del Super Administrador.                   -->
   <!-- ============================================================= -->
-  <div class="section-card sustento" *ngIf="isSuperAdmin">
+  <div class="section-card sustento" *ngIf="puedeVer">
     <div class="section-header">
       <h2>
         <ion-icon name="shield-checkmark-outline" class="section-icon"></ion-icon>
@@ -373,8 +374,8 @@
       </div>
     </div>
 
-    <!-- Re-entrenar (única acción manual: es un proceso pesado, no se dispara solo) -->
-    <div class="acciones-pie">
+    <!-- Re-entrenar: SOLO Super Administrador (proceso pesado, no se dispara solo) -->
+    <div class="acciones-pie" *ngIf="isSuperAdmin">
       <ion-button fill="outline" size="small" (click)="entrenarModelo()" [disabled]="entrenando">
         <ion-spinner name="crescent" *ngIf="entrenando" slot="start"></ion-spinner>
         <ion-icon name="refresh-outline" slot="start" *ngIf="!entrenando"></ion-icon>
@@ -383,15 +384,15 @@
     </div>
   </div>
 
-  <!-- ADMINISTRADOR: no entrena ni genera predicciones. -->
-  <div class="section-card" *ngIf="esSoloAdmin">
+  <!-- ENCUESTADOR: no tiene acceso a las predicciones. -->
+  <div class="section-card" *ngIf="!puedeVer">
     <div class="section-header">
       <h2>
-        <ion-icon name="information-circle-outline" class="section-icon"></ion-icon>
+        <ion-icon name="lock-closed-outline" class="section-icon"></ion-icon>
         Predicciones
       </h2>
-      <p>Las predicciones las generan el Super Administrador y los Investigadores. El modelo en uso,
-        su precisión y la comparación de lo predicho con la ocupación real están en el Dashboard.</p>
+      <p>Esta sección está disponible para el Super Administrador, el Administrador y el Investigador.
+        Tu rol no tiene acceso a las predicciones de ocupación.</p>
     </div>
   </div>
 
