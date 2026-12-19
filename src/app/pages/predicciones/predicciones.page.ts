@@ -6,6 +6,7 @@ import { Chart } from 'chart.js';
 import { EtlService } from 'src/app/core/services/etl.service';
 import { AuthService } from 'src/app/core/services/auth.service';
 import { PrediccionService } from 'src/app/core/services/prediccion.service';
+import { OcupacionService } from 'src/app/core/services/ocupacion.service';
 
 
 // Colores de ejes y textos de los gráficos sobre fondo blanco (paleta Material 3 del rediseño).
@@ -36,16 +37,18 @@ export class PrediccionesPage implements OnInit {
   // Catálogo de feriados nacionales de Ecuador. Los fijos tienen mes/día; los movibles
   // (Carnaval, Semana Santa) se calculan a partir del Domingo de Pascua. 'conDatos' indica si
   // ese feriado tiene datos históricos recolectados que respaldan la estimación.
+  // 'nombreBD' = nombre canónico en la tabla `feriados` del backend (utils/feriados.js). Permite
+  // unir la predicción del front con el dato REAL que devuelve /ocupacion/por-feriado-anio.
   private readonly FERIADOS_CAT: Array<any> = [
-    { id: 'anio-nuevo',   nombre: 'Año Nuevo (1 ene)',                        tipo: 'fijo',   mes: 1,  dia: 1,  dur: 1, conDatos: false },
-    { id: 'carnaval',     nombre: 'Carnaval',                                 tipo: 'pascua', ini: -49, fin: -46,        conDatos: true  },
-    { id: 'semana-santa', nombre: 'Semana Santa',                             tipo: 'pascua', ini: -3,  fin: 0,          conDatos: true  },
-    { id: 'trabajo',      nombre: 'Día del Trabajador (1 may)',               tipo: 'fijo',   mes: 5,  dia: 1,  dur: 1, conDatos: true  },
-    { id: 'pichincha',    nombre: 'Batalla de Pichincha (24 may)',            tipo: 'fijo',   mes: 5,  dia: 24, dur: 1, conDatos: false },
-    { id: 'agosto',       nombre: 'Primer Grito de Independencia (10 ago)',   tipo: 'fijo',   mes: 8,  dia: 10, dur: 1, conDatos: true  },
-    { id: 'guayaquil',    nombre: 'Independencia de Guayaquil (9 oct)',       tipo: 'fijo',   mes: 10, dia: 9,  dur: 1, conDatos: false },
-    { id: 'difuntos',     nombre: 'Difuntos e Independencia de Cuenca (2–3 nov)', tipo: 'fijo', mes: 11, dia: 2, dur: 2, conDatos: true  },
-    { id: 'navidad',      nombre: 'Navidad (25 dic)',                         tipo: 'fijo',   mes: 12, dia: 25, dur: 1, conDatos: false }
+    { id: 'anio-nuevo',   nombre: 'Año Nuevo (1 ene)',                        tipo: 'fijo',   mes: 1,  dia: 1,  dur: 1, conDatos: false, nombreBD: 'Fin de Año' },
+    { id: 'carnaval',     nombre: 'Carnaval',                                 tipo: 'pascua', ini: -49, fin: -46,        conDatos: true,  nombreBD: 'Carnaval' },
+    { id: 'semana-santa', nombre: 'Semana Santa',                             tipo: 'pascua', ini: -3,  fin: 0,          conDatos: true,  nombreBD: 'Semana Santa' },
+    { id: 'trabajo',      nombre: 'Día del Trabajador (1 may)',               tipo: 'fijo',   mes: 5,  dia: 1,  dur: 1, conDatos: true,  nombreBD: 'Día del Trabajador' },
+    { id: 'pichincha',    nombre: 'Batalla de Pichincha (24 may)',            tipo: 'fijo',   mes: 5,  dia: 24, dur: 1, conDatos: false, nombreBD: null },
+    { id: 'agosto',       nombre: 'Primer Grito de Independencia (10 ago)',   tipo: 'fijo',   mes: 8,  dia: 10, dur: 1, conDatos: true,  nombreBD: 'Primer Grito de la Independencia' },
+    { id: 'guayaquil',    nombre: 'Independencia de Guayaquil (9 oct)',       tipo: 'fijo',   mes: 10, dia: 9,  dur: 1, conDatos: false, nombreBD: null },
+    { id: 'difuntos',     nombre: 'Difuntos e Independencia de Cuenca (2–3 nov)', tipo: 'fijo', mes: 11, dia: 2, dur: 2, conDatos: true,  nombreBD: 'Día de los Difuntos' },
+    { id: 'navidad',      nombre: 'Navidad (25 dic)',                         tipo: 'fijo',   mes: 12, dia: 25, dur: 1, conDatos: false, nombreBD: 'Navidad' }
   ];
 
   feriadoSel: string = 'carnaval';
@@ -82,9 +85,12 @@ export class PrediccionesPage implements OnInit {
   // RESUMEN SOLO LECTURA (Administrador / Investigador)
   // Predicción de TODOS los feriados a la vez, sin selectores (no entrenan, solo ven).
   // ==========================================
-  resumenFeriados: Array<{ nombre: string; conDatos: boolean; promedio: number | null }> = [];
+  // Por cada feriado CON datos: su ocupación real del año en curso vs la predicha del próximo año.
+  resumenFeriados: Array<{ id: string; nombre: string; real: number | null; pred: number | null; delta: number | null }> = [];
   cargandoResumen: boolean = false;
-  anioResumen: number = 0;
+  anioReal: number = 0;   // año con datos reales (el actual)
+  anioPred: number = 0;   // año pronosticado (el siguiente)
+  chartsResumen: { [id: string]: any } = {};
 
   // ==========================================
   // ESTADOS DE CARGA
@@ -116,6 +122,7 @@ export class PrediccionesPage implements OnInit {
     private etlService: EtlService,
     private authService: AuthService,
     private prediccionService: PrediccionService,
+    private ocupacionService: OcupacionService,
     private toastController: ToastController
   ) { }
 
@@ -179,24 +186,36 @@ export class PrediccionesPage implements OnInit {
   }
 
   // ==========================================
-  // RESUMEN DE TODOS LOS FERIADOS (solo lectura, Admin/Investigador)
-  // Una sola llamada al modelo (año completo) y se agrupa por feriado. No hay selectores.
+  // RESUMEN DE FERIADOS (solo lectura, Admin/Investigador)
+  // Un mini-gráfico por feriado: ocupación REAL del año en curso (dato medido) vs la ocupación
+  // PREDICHA del próximo año (pronóstico del modelo). No hay selectores (no entrenan, solo ven).
   // ==========================================
   async cargarResumenFeriados() {
-    const anio = new Date().getFullYear() + 1;  // próximo año: todos los feriados quedan a futuro
-    this.anioResumen = anio;
+    const anioReal = new Date().getFullYear();   // año con datos reales recolectados
+    const anioPred = anioReal + 1;               // próximo año: todo queda a futuro -> pronóstico
+    this.anioReal = anioReal;
+    this.anioPred = anioPred;
     this.cargandoResumen = true;
     try {
-      const resp: any = await this.prediccionService
-        .predecirRango(`${anio}-01-01`, `${anio}-12-31`)
-        .toPromise();
-      const dias: any[] = resp?.predicciones_diarias || [];
+      // En paralelo: dato REAL por feriado (backend) + predicción diaria del próximo año (modelo).
+      const [respReal, respPred]: any[] = await Promise.all([
+        this.ocupacionService.getRealPorFeriado(anioReal).toPromise(),
+        this.prediccionService.predecirRango(`${anioPred}-01-01`, `${anioPred}-12-31`).toPromise()
+      ]);
+
+      // Real: mapa por nombre canónico de la tabla `feriados`.
+      const realPorNombre = new Map<string, number | null>();
+      for (const f of (respReal?.feriados || [])) realPorNombre.set(f.feriado, f.promedio);
+
+      // Predicho: mapa fecha -> ocupación, para promediar la ventana oficial de cada feriado.
       const porFecha = new Map<string, number>();
-      for (const d of dias) porFecha.set(d.fecha, d.ocupacion_predicha);
+      for (const d of (respPred?.predicciones_diarias || [])) porFecha.set(d.fecha, d.ocupacion_predicha);
 
       const r1 = (n: number) => Math.round(n * 100) / 100;
-      this.resumenFeriados = this.FERIADOS_CAT.map(f => {
-        const v = this.ventanaFeriado(f.id, anio);
+      // Solo los feriados CON datos históricos: son los únicos con un real medido que comparar.
+      this.resumenFeriados = this.FERIADOS_CAT.filter(f => f.conDatos).map(f => {
+        // Predicho = promedio de la ventana oficial del feriado en el año pronosticado.
+        const v = this.ventanaFeriado(f.id, anioPred);
         const vals: number[] = [];
         if (v) {
           const d = new Date(v.oficialIni);
@@ -206,14 +225,66 @@ export class PrediccionesPage implements OnInit {
             d.setDate(d.getDate() + 1);
           }
         }
-        const prom = vals.length ? r1(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
-        return { nombre: f.nombre, conDatos: f.conDatos, promedio: prom };
+        const pred = vals.length ? r1(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+        const realVal = (f.nombreBD && realPorNombre.get(f.nombreBD) != null)
+          ? r1(realPorNombre.get(f.nombreBD)!)
+          : null;
+        const delta = (realVal != null && pred != null) ? r1(pred - realVal) : null;
+        return { id: f.id, nombre: f.nombre, real: realVal, pred, delta };
       });
+
+      setTimeout(() => this.crearGraficosResumen(), 150);
     } catch (error) {
       console.error('Error cargando resumen de feriados:', error);
       this.mostrarToast('No se pudo cargar el resumen de predicciones.', 'danger');
     } finally {
       this.cargandoResumen = false;
+    }
+  }
+
+  // Dibuja un mini-gráfico de barras por feriado: 2 barras (real año actual vs predicho próximo año).
+  crearGraficosResumen() {
+    for (const f of this.resumenFeriados) {
+      const ctx = document.getElementById('chartResumen-' + f.id) as HTMLCanvasElement;
+      if (!ctx) continue;
+      if (this.chartsResumen[f.id]) this.chartsResumen[f.id].destroy();
+
+      this.chartsResumen[f.id] = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: [`Real ${this.anioReal}`, `Predicho ${this.anioPred}`],
+          datasets: [{
+            label: 'Ocupación (%)',
+            data: [f.real ?? 0, f.pred ?? 0],
+            backgroundColor: [C_ACTUAL, C_NAVY],
+            borderColor: [C_ACTUAL, C_NAVY],
+            borderWidth: 1,
+            borderRadius: 6,
+            maxBarThickness: 64
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (item: any) => `${item.formattedValue}% de ocupación`
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: EJE_TICK }, grid: { display: false } },
+            y: {
+              beginAtZero: true,
+              max: 100,
+              ticks: { color: EJE_TICK, callback: (v: any) => v + '%' },
+              grid: { color: EJE_GRID }
+            }
+          }
+        }
+      });
     }
   }
 

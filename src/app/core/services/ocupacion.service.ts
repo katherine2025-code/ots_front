@@ -49,4 +49,9 @@ export class OcupacionService {
   getOcupacionPorParroquia(): Observable<any[]> {
     return this.api.get<any[]>('ocupacion/parroquia');
   }
+
+  // Ocupación real promedio por feriado para un año dado (para comparar real vs predicho)
+  getRealPorFeriado(anio: number): Observable<{ anio: number; feriados: { feriado: string; promedio: number | null; total: number }[] }> {
+    return this.api.get<{ anio: number; feriados: { feriado: string; promedio: number | null; total: number }[] }>('ocupacion/por-feriado-anio', { anio });
+  }
 }

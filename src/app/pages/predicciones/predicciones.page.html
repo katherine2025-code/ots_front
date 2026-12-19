@@ -23,8 +23,8 @@
         <ion-icon name="trending-up-outline" class="section-icon"></ion-icon>
         Predicción de ocupación por feriado
       </h2>
-      <p>Ocupación hotelera esperada para cada feriado de <strong>{{ anioResumen }}</strong>,
-        según el modelo ya entrenado (solo lectura).</p>
+      <p>Para cada feriado: ocupación hotelera <strong>real de {{ anioReal }}</strong> (dato medido)
+        frente a la <strong>predicha para {{ anioPred }}</strong> (pronóstico del modelo). Solo lectura.</p>
     </div>
 
     <div class="cargando" *ngIf="cargandoResumen">
@@ -32,19 +32,42 @@
       <span>Cargando predicciones…</span>
     </div>
 
-    <div class="stat-grid" *ngIf="!cargandoResumen && resumenFeriados.length">
-      <div class="stat-tile" *ngFor="let r of resumenFeriados" [class.hero]="r.conDatos">
-        <div class="stat-top">
-          <span class="stat-label">{{ r.nombre }}</span>
-          <ion-icon class="stat-icon" name="bed-outline"></ion-icon>
+    <div class="resumen-grid" *ngIf="!cargandoResumen && resumenFeriados.length">
+      <div class="resumen-card" *ngFor="let r of resumenFeriados">
+        <div class="resumen-head">
+          <span class="resumen-nombre">{{ r.nombre }}</span>
+          <span class="chip"
+                [class.chip-ok]="r.delta !== null && r.delta >= 0"
+                [class.chip-baja]="r.delta !== null && r.delta < 0"
+                *ngIf="r.delta !== null">
+            {{ r.delta >= 0 ? '▲ +' : '▼ ' }}{{ r.delta }} pts
+          </span>
         </div>
-        <span class="stat-value" [class.small]="r.promedio === null">
-          <ng-container *ngIf="r.promedio !== null">{{ r.promedio }}<small>%</small></ng-container>
-          <ng-container *ngIf="r.promedio === null">—</ng-container>
-        </span>
-        <span class="stat-sub">{{ r.conDatos ? 'promedio esperado' : 'proyección (sin datos históricos)' }}</span>
+
+        <div class="resumen-cifras">
+          <div class="cifra">
+            <span class="cifra-dot real"></span>
+            <span class="cifra-label">Real {{ anioReal }}</span>
+            <span class="cifra-val">{{ r.real !== null ? r.real + '%' : '—' }}</span>
+          </div>
+          <div class="cifra">
+            <span class="cifra-dot pred"></span>
+            <span class="cifra-label">Predicho {{ anioPred }}</span>
+            <span class="cifra-val">{{ r.pred !== null ? r.pred + '%' : '—' }}</span>
+          </div>
+        </div>
+
+        <div class="resumen-chart">
+          <canvas id="chartResumen-{{ r.id }}"></canvas>
+        </div>
       </div>
     </div>
+
+    <p class="resumen-nota" *ngIf="!cargandoResumen && resumenFeriados.length">
+      "Real {{ anioReal }}" es el dato recolectado en campo; "Predicho {{ anioPred }}" es el pronóstico
+      del modelo para el mismo feriado del año siguiente. No es validación del modelo (eso se ve abajo,
+      en Real vs Predicho del mismo período), sino la comparación histórico medido vs comportamiento esperado.
+    </p>
   </div>
 
   <!-- ============================================================= -->
