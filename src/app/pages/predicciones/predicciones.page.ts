@@ -79,6 +79,14 @@ export class PrediccionesPage implements OnInit {
   feriadoInfo: { nombre: string; conDatos: boolean; rangoTexto: string } | null = null;
 
   // ==========================================
+  // RESUMEN SOLO LECTURA (Administrador / Investigador)
+  // Predicción de TODOS los feriados a la vez, sin selectores (no entrenan, solo ven).
+  // ==========================================
+  resumenFeriados: Array<{ nombre: string; conDatos: boolean; promedio: number | null }> = [];
+  cargandoResumen: boolean = false;
+  anioResumen: number = 0;
+
+  // ==========================================
   // ESTADOS DE CARGA
   // ==========================================
   entrenando: boolean = false;
@@ -157,10 +165,55 @@ export class PrediccionesPage implements OnInit {
     if (this.puedeVer) {
       // Carga métricas/comparación del modelo (para el header y el sustento).
       this.cargarMetricas();
-      // Predicción del próximo feriado, sin que el usuario pulse nada.
-      setTimeout(() => this.predecirFeriado(), 150);
-      // Validación Real vs Predicho también se carga sola.
+      // Validación Real vs Predicho también se carga sola (sustento, solo lectura).
       setTimeout(() => this.cargarPrediccionesHistoricas(), 400);
+
+      if (this.isSuperAdmin) {
+        // Super Administrador: tablero interactivo (selectores). Predicción del próximo feriado.
+        setTimeout(() => this.predecirFeriado(), 150);
+      } else {
+        // Administrador / Investigador: vista de solo lectura con TODOS los feriados a la vez.
+        setTimeout(() => this.cargarResumenFeriados(), 150);
+      }
+    }
+  }
+
+  // ==========================================
+  // RESUMEN DE TODOS LOS FERIADOS (solo lectura, Admin/Investigador)
+  // Una sola llamada al modelo (año completo) y se agrupa por feriado. No hay selectores.
+  // ==========================================
+  async cargarResumenFeriados() {
+    const anio = new Date().getFullYear() + 1;  // próximo año: todos los feriados quedan a futuro
+    this.anioResumen = anio;
+    this.cargandoResumen = true;
+    try {
+      const resp: any = await this.prediccionService
+        .predecirRango(`${anio}-01-01`, `${anio}-12-31`)
+        .toPromise();
+      const dias: any[] = resp?.predicciones_diarias || [];
+      const porFecha = new Map<string, number>();
+      for (const d of dias) porFecha.set(d.fecha, d.ocupacion_predicha);
+
+      const r1 = (n: number) => Math.round(n * 100) / 100;
+      this.resumenFeriados = this.FERIADOS_CAT.map(f => {
+        const v = this.ventanaFeriado(f.id, anio);
+        const vals: number[] = [];
+        if (v) {
+          const d = new Date(v.oficialIni);
+          while (d <= v.oficialFin) {
+            const key = this.fmtFecha(d);
+            if (porFecha.has(key)) vals.push(porFecha.get(key)!);
+            d.setDate(d.getDate() + 1);
+          }
+        }
+        const prom = vals.length ? r1(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+        return { nombre: f.nombre, conDatos: f.conDatos, promedio: prom };
+      });
+    } catch (error) {
+      console.error('Error cargando resumen de feriados:', error);
+      this.mostrarToast('No se pudo cargar el resumen de predicciones.', 'danger');
+    } finally {
+      this.cargandoResumen = false;
     }
   }
 

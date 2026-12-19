@@ -14,10 +14,44 @@
   </div>
 
   <!-- ============================================================= -->
-  <!-- TABLERO DE PREDICCIÓN (carga solo; un único selector)         -->
-  <!-- Todos los roles menos Encuestador (SuperAdmin, Admin, Invest.) -->
+  <!-- VISTA SOLO LECTURA (Administrador / Investigador)              -->
+  <!-- Todos los feriados de un vistazo, sin selectores (no entrenan) -->
   <!-- ============================================================= -->
-  <div class="section-card destacada" *ngIf="puedeVer">
+  <div class="section-card destacada" *ngIf="puedeVer && !isSuperAdmin">
+    <div class="section-header">
+      <h2>
+        <ion-icon name="trending-up-outline" class="section-icon"></ion-icon>
+        Predicción de ocupación por feriado
+      </h2>
+      <p>Ocupación hotelera esperada para cada feriado de <strong>{{ anioResumen }}</strong>,
+        según el modelo ya entrenado (solo lectura).</p>
+    </div>
+
+    <div class="cargando" *ngIf="cargandoResumen">
+      <ion-spinner name="crescent"></ion-spinner>
+      <span>Cargando predicciones…</span>
+    </div>
+
+    <div class="stat-grid" *ngIf="!cargandoResumen && resumenFeriados.length">
+      <div class="stat-tile" *ngFor="let r of resumenFeriados" [class.hero]="r.conDatos">
+        <div class="stat-top">
+          <span class="stat-label">{{ r.nombre }}</span>
+          <ion-icon class="stat-icon" name="bed-outline"></ion-icon>
+        </div>
+        <span class="stat-value" [class.small]="r.promedio === null">
+          <ng-container *ngIf="r.promedio !== null">{{ r.promedio }}<small>%</small></ng-container>
+          <ng-container *ngIf="r.promedio === null">—</ng-container>
+        </span>
+        <span class="stat-sub">{{ r.conDatos ? 'promedio esperado' : 'proyección (sin datos históricos)' }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================= -->
+  <!-- TABLERO INTERACTIVO (solo Super Administrador)                -->
+  <!-- Selectores de feriado/año + proyección anual                  -->
+  <!-- ============================================================= -->
+  <div class="section-card destacada" *ngIf="isSuperAdmin">
 
     <!-- Barra de control: vista + selector (sin botón "Predecir") -->
     <div class="pred-toolbar">
