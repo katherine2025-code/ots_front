@@ -486,6 +486,13 @@
   }
 }
 
+// Permite deslizar la tabla horizontalmente cuando no cabe (sobre todo en móvil); el
+// .table-card tiene overflow:hidden, así que el scroll vive en este contenedor interno.
+.table-container {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -661,6 +668,9 @@
 
   .data-table {
     font-size: 12px;
+    // Ancho mínimo para que en móvil la tabla desborde el contenedor y se pueda
+    // deslizar horizontalmente (ver .table-container), mostrando todas las columnas.
+    min-width: 640px;
 
     th,
     td {
