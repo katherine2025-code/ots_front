@@ -19,7 +19,7 @@ import { createWriteStream, readFileSync, existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import archiver from 'archiver';
+import { ZipArchive } from 'archiver';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const wwwDir = path.join(raiz, 'www');
@@ -47,7 +47,7 @@ async function zipWww() {
   await rm(zipPath, { force: true });
   await new Promise((resolve, reject) => {
     const out = createWriteStream(zipPath);
-    const archive = archiver('zip', { zlib: { level: 9 } });
+    const archive = new ZipArchive({ zlib: { level: 9 } });
     out.on('close', resolve);
     archive.on('error', reject);
     archive.pipe(out);
